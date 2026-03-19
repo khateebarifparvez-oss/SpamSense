@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpamSense — Message Classifier</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0d0f; --bg2: #141416; --bg3: #1a1a1e;
+    --border: rgba(255,255,255,0.08); --border-hover: rgba(255,255,255,0.16);
+    --text: #f0efe8; --muted: #7a7a80; --accent: #e8f542;
+    --spam-color: #ff5252; --ham-color: #52ffb8;
+    --spam-bg: rgba(255,82,82,0.1); --ham-bg: rgba(82,255,184,0.1);
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 28px 20px 60px; }
+  .header { text-align: center; margin-bottom: 20px; animation: fadeUp 0.5s ease both; }
+  .logo { font-size: 11px; letter-spacing: 4px; color: var(--accent); font-family: 'DM Mono', monospace; margin-bottom: 8px; text-transform: uppercase; }
+  h1 { font-size: clamp(1.8rem, 3.5vw, 2.8rem); font-weight: 800; letter-spacing: -1px; }
+  h1 span { color: var(--accent); }
+  .subtitle { margin-top: 4px; color: var(--muted); font-size: 12px; font-family: 'DM Mono', monospace; }
+  .stats-bar { display: flex; gap: 1px; background: var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 18px; width: 100%; max-width: 980px; animation: fadeUp 0.5s 0.1s ease both; }
+  .stat { flex: 1; background: var(--bg2); padding: 10px 16px; text-align: center; }
+  .stat-val { font-size: 17px; font-weight: 700; color: var(--accent); font-family: 'DM Mono', monospace; }
+  .stat-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; max-width: 980px; animation: fadeUp 0.5s 0.15s ease both; align-items: start; }
+  .left-panel { display: flex; flex-direction: column; gap: 12px; }
+  .input-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; transition: border-color 0.2s; }
+  .input-card:focus-within { border-color: var(--border-hover); }
+  .section-label { font-size: 10px; letter-spacing: 2px; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; margin-bottom: 8px; }
+  textarea { width: 100%; background: transparent; border: none; outline: none; color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px; line-height: 1.7; resize: none; min-height: 180px; }
+  textarea::placeholder { color: var(--muted); }
+  .input-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .char-count { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .btn { background: var(--accent); color: #0d0d0f; border: none; border-radius: 8px; padding: 9px 22px; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px; cursor: pointer; transition: opacity 0.15s, transform 0.1s; }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .examples-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; }
+  .pill-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .pill { background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 5px 11px; font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+  .pill:hover { border-color: var(--border-hover); color: var(--text); }
+  .pill.spam-pill:hover { border-color: var(--spam-color); color: var(--spam-color); }
+  .pill.ham-pill:hover  { border-color: var(--ham-color);  color: var(--ham-color); }
+  .right-panel { display: flex; flex-direction: column; gap: 12px; }
+  .placeholder-card { background: var(--bg2); border: 1px dashed var(--border); border-radius: 16px; padding: 20px; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+  .placeholder-card p { font-size: 13px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .loading-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 20px; min-height: 240px; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; }
+  .loading-card.visible { display: flex; }
+  .spinner { width: 22px; height: 22px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+  .loading-card p { font-size: 12px; font-family: 'DM Mono', monospace; color: var(--muted); }
+  .verdict-card { border-radius: 16px; padding: 20px; border: 1px solid; display: none; flex-direction: column; gap: 14px; }
+  .verdict-card.visible { display: flex; animation: fadeUp 0.35s ease both; }
+  .verdict-card.spam { background: var(--spam-bg); border-color: rgba(255,82,82,0.3); }
+  .verdict-card.ham  { background: var(--ham-bg);  border-color: rgba(82,255,184,0.3); }
+  .verdict-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .verdict-label { font-size: 10px; letter-spacing: 3px; font-family: 'DM Mono', monospace; text-transform: uppercase; opacity: 0.6; margin-bottom: 4px; }
+  .verdict-badge { font-size: 30px; font-weight: 800; letter-spacing: -1px; }
+  .verdict-card.spam .verdict-badge { color: var(--spam-color); }
+  .verdict-card.ham  .verdict-badge { color: var(--ham-color); }
+  .confidence-pill { font-size: 12px; font-family: 'DM Mono', monospace; padding: 4px 12px; border-radius: 20px; }
+  .spam .confidence-pill { background: rgba(255,82,82,0.15); color: var(--spam-color); }
+  .ham  .confidence-pill { background: rgba(82,255,184,0.15); color: var(--ham-color); }
+  .prob-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .prob-key { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); width: 36px; flex-shrink: 0; }
+  .prob-track { flex: 1; height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+  .prob-fill { height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(0.16,1,0.3,1); width: 0; }
+  .spam-fill { background: var(--spam-color); }
+  .ham-fill  { background: var(--ham-color); }
+  .prob-val { font-size: 12px; font-family: 'DM Mono', monospace; width: 44px; text-align: right; color: var(--text); flex-shrink: 0; }
+  .keywords-section { padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); }
+  .keywords-label { font-size: 10px; letter-spacing: 2px; font-family: 'DM Mono', monospace; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+  .keyword-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw-tag { font-family: 'DM Mono', monospace; font-size: 12px; padding: 3px 9px; border-radius: 4px; }
+  .spam .kw-tag { background: rgba(255,82,82,0.12); color: rgba(255,82,82,0.8); }
+  .ham  .kw-tag { background: rgba(82,255,184,0.12); color: rgba(82,255,184,0.8); }
+  .history-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; display: none; }
+  .history-card.visible { display: block; }
+  .history-item { display: flex; align-items: center; gap: 10px; font-size: 12px; font-family: 'DM Mono', monospace; padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .history-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .h-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; flex-shrink: 0; letter-spacing: 1px; }
+  .h-spam { background: var(--spam-bg); color: var(--spam-color); }
+  .h-ham  { background: var(--ham-bg);  color: var(--ham-color); }
+  .h-text { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .h-conf { color: var(--muted); font-size: 11px; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @media (max-width: 680px) { .main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">ML · NLP · Naive Bayes</div>
+  <h1>Spam<span>Sense</span></h1>
+  <p class="subtitle">// paste a message. find out if it's spam.</p>
+</div>
+
+<div class="stats-bar">
+  <div class="stat"><div class="stat-val" id="s-total">—</div><div class="stat-label">training samples</div></div>
+  <div class="stat"><div class="stat-val" id="s-acc">—</div><div class="stat-label">test accuracy</div></div>
+  <div class="stat"><div class="stat-val" id="s-spam">—</div><div class="stat-label">spam samples</div></div>
+  <div class="stat"><div class="stat-val" id="s-ham">—</div><div class="stat-label">ham samples</div></div>
+</div>
+
+<div class="main">
+  <!-- LEFT -->
+  <div class="left-panel">
+    <div class="input-card">
+      <div class="section-label">// message to analyse</div>
+      <textarea id="msgInput" placeholder="Paste or type any message here...&#10;&#10;Ctrl+Enter to analyse."></textarea>
+      <div class="input-footer">
+        <span class="char-count" id="charCount">0 chars</span>
+        <button class="btn" id="classifyBtn" onclick="classify()">Analyse →</button>
+      </div>
+    </div>
+    <div class="examples-card">
+      <div class="section-label">// try these</div>
+      <div class="pill-grid">
+        <span class="pill spam-pill" onclick="setExample(this)">You won a $1000 gift card!</span>
+        <span class="pill spam-pill" onclick="setExample(this)">Urgent! Verify your PayPal now</span>
+        <span class="pill spam-pill" onclick="setExample(this)">Earn $5000/week from home!</span>
+        <span class="pill ham-pill"  onclick="setExample(this)">Hey, free for coffee tomorrow?</span>
+        <span class="pill ham-pill"  onclick="setExample(this)">Meeting rescheduled to 3pm</span>
+        <span class="pill ham-pill"  onclick="setExample(this)">Can you send me the notes?</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-panel">
+    <div class="placeholder-card" id="placeholder">
+      <p>result appears here</p>
+      <p style="font-size:11px;opacity:0.5">type a message and click Analyse</p>
+    </div>
+    <div class="loading-card" id="loadingCard">
+      <div class="spinner"></div>
+      <p>analysing...</p>
+    </div>
+    <div class="verdict-card" id="verdictCard">
+      <div class="verdict-top">
+        <div>
+          <div class="verdict-label">// verdict</div>
+          <div class="verdict-badge" id="verdictBadge">—</div>
+        </div>
+        <div class="confidence-pill" id="confPill">—</div>
+      </div>
+      <div>
+        <div class="prob-row">
+          <span class="prob-key">SPAM</span>
+          <div class="prob-track"><div class="prob-fill spam-fill" id="spamBar"></div></div>
+          <span class="prob-val" id="spamPct">—</span>
+        </div>
+        <div class="prob-row">
+          <span class="prob-key">HAM</span>
+          <div class="prob-track"><div class="prob-fill ham-fill" id="hamBar"></div></div>
+          <span class="prob-val" id="hamPct">—</span>
+        </div>
+      </div>
+      <div class="keywords-section" id="kwSection" style="display:none">
+        <div class="keywords-label">// key features</div>
+        <div class="keyword-tags" id="kwTags"></div>
+      </div>
+    </div>
+    <div class="history-card" id="historyCard">
+      <div class="section-label">// recent checks</div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const history = [];
+  fetch('/stats').then(r=>r.json()).then(d=>{
+    document.getElementById('s-total').textContent = d.training_samples;
+    document.getElementById('s-acc').textContent   = d.test_accuracy+'%';
+    document.getElementById('s-spam').textContent  = d.spam_count;
+    document.getElementById('s-ham').textContent   = d.ham_count;
+  });
+  document.getElementById('msgInput').addEventListener('input', function(){
+    document.getElementById('charCount').textContent = this.value.length+' chars';
+  });
+  document.getElementById('msgInput').addEventListener('keydown', function(e){
+    if(e.ctrlKey && e.key==='Enter') classify();
+  });
+  function setExample(el){
+    document.getElementById('msgInput').value = el.textContent.trim();
+    document.getElementById('charCount').textContent = el.textContent.trim().length+' chars';
+    classify();
+  }
+  async function classify(){
+    const msg = document.getElementById('msgInput').value.trim();
+    if(!msg) return;
+    document.getElementById('placeholder').style.display='none';
+    document.getElementById('verdictCard').classList.remove('visible');
+    document.getElementById('loadingCard').classList.add('visible');
+    document.getElementById('classifyBtn').disabled=true;
+    try {
+      const res = await fetch('/classify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+      const data = await res.json();
+      const card = document.getElementById('verdictCard');
+      card.className = 'verdict-card '+data.prediction;
+      document.getElementById('verdictBadge').textContent = data.prediction==='spam'?'SPAM':'NOT SPAM';
+      document.getElementById('confPill').textContent = data.confidence+'% confidence';
+      document.getElementById('spamPct').textContent = data.spam_probability+'%';
+      document.getElementById('hamPct').textContent  = data.ham_probability+'%';
+      setTimeout(()=>{
+        document.getElementById('spamBar').style.width = data.spam_probability+'%';
+        document.getElementById('hamBar').style.width  = data.ham_probability+'%';
+      },60);
+      const kwSection = document.getElementById('kwSection');
+      if(data.top_words && data.top_words.length>0){
+        document.getElementById('kwTags').innerHTML = data.top_words.map(w=>`<span class="kw-tag">${w}</span>`).join('');
+        kwSection.style.display='block';
+      } else { kwSection.style.display='none'; }
+      card.classList.add('visible');
+      history.unshift({text:msg,prediction:data.prediction,conf:data.confidence});
+      if(history.length>4) history.pop();
+      renderHistory();
+    } catch(e){
+      document.getElementById('placeholder').style.display='flex';
+      alert('Error connecting to server. Make sure app.py is running on port 5000.');
+    } finally {
+      document.getElementById('loadingCard').classList.remove('visible');
+      document.getElementById('classifyBtn').disabled=false;
+    }
+  }
+  function renderHistory(){
+    const card = document.getElementById('historyCard');
+    const list = document.getElementById('historyList');
+    if(history.length===0){card.classList.remove('visible');return;}
+    card.classList.add('visible');
+    list.innerHTML = history.map(h=>`
+      <div class="history-item">
+        <span class="h-badge ${h.prediction==='spam'?'h-spam':'h-ham'}">${h.prediction==='spam'?'SPAM':'HAM'}</span>
+        <span class="h-text">${h.text.substring(0,38)}${h.text.length>38?'…':''}</span>
+        <span class="h-conf">${h.conf}%</span>
+      </div>`).join('');
+  }
+</script>
+</body>
+</html>

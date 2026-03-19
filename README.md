@@ -1,3 +1,15 @@
+This is how the website looks, designed using basic html, css, js in the frontend and integrating python libraries flask and scikit-learn in the backend.
+<img width="1911" height="893" alt="image" src="https://github.com/user-attachments/assets/f9f54877-2fba-4639-8456-dbc6e75fe73b" />
+
+Spam Detection:
+
+Testing done using a spam message:
+<img width="1917" height="902" alt="image" src="https://github.com/user-attachments/assets/7aafe2f0-7d40-4cbd-b91d-392c5b4aaead" />
+
+Testing done using a ham message:
+<img width="1913" height="881" alt="image" src="https://github.com/user-attachments/assets/398be743-73a0-475e-88ec-f3c8f1afce5b" />
+
+
 # SpamSense — Message Classifier
 
 A spam message classifier web app built with Python (Flask + Naive Bayes ML) and vanilla JavaScript. Paste any message and instantly see whether it's spam or ham with confidence scores and probability bars. Built as a beginner full-stack project combining machine learning and web development.
